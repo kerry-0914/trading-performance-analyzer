@@ -2,6 +2,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import seaborn as sns
 import pandas as pd
+from .risk import calculate_equity_curve, calculate_rolling_performance
 
 def plot_overall_comparison(comparison):
 
@@ -145,6 +146,140 @@ def plot_group_heatmap(
         )
 
         ax.set_title(f"{name} - {metric}")
+
+    fig.tight_layout()
+
+    return fig
+
+def plot_equity_comparison(
+    df_a,
+    df_b,
+    name_a="Dataset A",
+    name_b="Dataset B"
+):
+
+    fig, axes = plt.subplots(
+        2, 1,
+        figsize=(12, 8),
+        sharex=True
+    )
+
+    equity_a = calculate_equity_curve(df_a)
+    equity_b = calculate_equity_curve(df_b)
+
+    colors = ["#4C78A8", "#59A14F"]
+
+    for equity, name, color in zip(
+        [equity_a, equity_b],
+        [name_a, name_b],
+        colors
+    ):
+
+        returns = np.concatenate([
+            [0],
+            equity["Cumulative Return"].to_numpy()
+        ])
+
+        drawdown = np.concatenate([
+            [0],
+            equity["Drawdown"].to_numpy()
+        ])
+
+        max_drawdown = -drawdown.min()
+
+        # Cumulative return
+        axes[0].plot(
+            returns,
+            label=name,
+            color=color
+        )
+
+        # Drawdown
+        axes[1].plot(
+            drawdown,
+            label=f"{name} (MDD: {max_drawdown:.2f})",
+            color=color
+        )
+
+    axes[0].set_title("Cumulative Return Comparison")
+    axes[0].set_ylabel("Cumulative Return")
+
+    axes[1].set_title("Drawdown Comparison")
+    axes[1].set_xlabel("Trade Number")
+    axes[1].set_ylabel("Drawdown")
+
+    for ax in axes:
+        ax.axhline(0, color="gray", linestyle="--", alpha=0.5)
+        ax.legend()
+        ax.grid(alpha=0.2)
+
+    fig.tight_layout()
+
+    return fig
+
+def plot_rolling_comparison(
+    df_a,
+    df_b,
+    name_a="Dataset A",
+    name_b="Dataset B",
+    window=20
+):
+
+    fig, axes = plt.subplots(
+        2, 1,
+        figsize=(12, 8),
+        sharex=True
+    )
+
+    colors = ["#4C78A8", "#59A14F"]
+
+    for df, name, color in zip(
+        [df_a, df_b],
+        [name_a, name_b],
+        colors
+    ):
+
+        rolling = calculate_rolling_performance(
+            df, window=window
+        )
+
+        x = np.arange(1, len(rolling) + 1)
+
+        # Rolling Win Rate
+        axes[0].plot(
+            x,
+            rolling["Rolling Win Rate"] * 100,
+            label=name,
+            color=color
+        )
+
+        # Rolling Expectancy
+        axes[1].plot(
+            x,
+            rolling["Rolling Expectancy"],
+            label=name,
+            color=color
+        )
+
+    axes[0].set_title(f"Rolling Win Rate ({window} Trades)")
+    axes[0].set_ylabel("Win Rate (%)")
+    axes[0].set_ylim(0, 100)
+
+    axes[0].axhline(
+        50, color="gray", linestyle="--", alpha=0.5
+    )
+
+    axes[1].set_title(f"Rolling Expectancy ({window} Trades)")
+    axes[1].set_ylabel("Expectancy")
+    axes[1].set_xlabel("Trade Number")
+
+    axes[1].axhline(
+        0, color="gray", linestyle="--", alpha=0.5
+    )
+
+    for ax in axes:
+        ax.legend()
+        ax.grid(alpha=0.2)
 
     fig.tight_layout()
 
