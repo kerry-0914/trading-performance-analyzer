@@ -284,3 +284,255 @@ def plot_rolling_comparison(
     fig.tight_layout()
 
     return fig
+
+def plot_confidence_interval(summary, metric="Win Rate",title="Confidence Intervals"):
+
+    summary = summary.copy()
+
+    value = summary[metric] 
+    lower = summary[f"{metric} CI Lower"] 
+    upper = summary[f"{metric} CI Upper"] 
+    if metric == "Win Rate":
+        value = value*100
+        lower = lower *100
+        upper = upper*100
+    errors = np.array([
+        value - lower,
+        upper - value
+    ]).clip(min=0)
+
+    y = np.arange(len(summary))
+
+    labels = [
+        f"{name} (n={count:.0f})"
+        for name, count in zip(
+            summary.index,
+            summary["Total Trades"]
+        )
+    ]
+
+    fig, ax = plt.subplots(
+        figsize=(10, max(4, len(summary) * 0.5))
+    )
+
+    ax.errorbar(
+        value,
+        y,
+        xerr=errors,
+        fmt="o",
+        color="#4C78A8",
+        capsize=4,
+        markersize=6
+    )
+
+    reference = 50 if metric == "Win Rate" else 0
+    ax.axvline(
+        reference,
+        color="gray",
+        linestyle="--",
+        alpha=0.6
+    )
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels)
+    ax.invert_yaxis()
+    if metric == "Win Rate":
+        ax.set_xlim(0, 100)
+        ax.set_xlabel("Win Rate (%)")
+    else:
+        ax.set_xlabel(metric)
+
+
+    ax.set_title(title)
+
+    ax.grid(axis="x", alpha=0.2)
+
+    fig.tight_layout()
+
+    return fig
+
+def plot_confidence_interval_comparison(
+    summary_a,
+    summary_b,
+    name_a="Backtest",
+    name_b="Live",
+    metric="Win Rate",
+    title="Win Rate CI Comparison"
+):
+
+    labels = summary_a.index.union(summary_b.index)
+
+    summary_a = summary_a.reindex(labels)
+    summary_b = summary_b.reindex(labels)
+
+    y = np.arange(len(labels))
+    offset = 0.15
+
+    fig, ax = plt.subplots(
+        figsize=(12, max(4, len(labels) * 0.6))
+    )
+
+    colors = ["#4C78A8", "#59A14F"]
+
+    for summary, name, color, shift in zip(
+        [summary_a, summary_b],
+        [name_a, name_b],
+        colors,
+        [-offset, offset]
+    ):
+        value = summary[metric] 
+        lower = summary[f"{metric} CI Lower"] 
+        upper = summary[f"{metric} CI Upper"] 
+        if metric == "Win Rate":
+            value = value*100
+            lower = lower *100
+            upper = upper*100
+        errors = np.array([
+            value - lower,
+            upper - value
+        ]).clip(min=0)
+
+        ax.errorbar(
+            value,
+            y + shift,
+            xerr=errors,
+            fmt="o",
+            color=color,
+            capsize=4,
+            markersize=5,
+            label=name
+        )
+    reference = 50 if metric == "Win Rate" else 0
+    ax.axvline(
+        reference,
+        color="gray",
+        linestyle="--",
+        alpha=0.6
+    )
+
+    ax.set_yticks(y)
+    ax.set_yticklabels(labels)
+    ax.invert_yaxis()
+
+    if metric == "Win Rate":
+        ax.set_xlim(0, 100)
+        ax.set_xlabel("Win Rate (%)")
+    else:
+        ax.set_xlabel(metric)
+    ax.set_title(title)
+
+    ax.legend()
+    ax.grid(axis="x", alpha=0.2)
+
+    fig.tight_layout()
+
+    return fig
+
+def plot_block_sensitivity(
+    summary,
+    metric="Expectancy"
+):
+    summary = summary[summary["Metric"] == metric]
+    names = summary["Dataset"].unique()
+    fig,axes = plt.subplots(
+        2,2,
+        figsize=(12,8),
+        sharex=True
+    )
+    for ax, name in zip(axes.flatten(), names):
+        group = summary[summary["Dataset"] == name].sort_values("Block Size")
+        values = group["Value"]
+        lower = group["CI Lower"]
+        upper = group["CI Upper"]
+        if metric == "Win Rate":
+            values = values*100
+            lower = lower*100
+            upper = upper*100
+        y = np.arange(len(group))
+        ax.hlines(
+            y=y,
+            xmin=lower,
+            xmax=upper,
+            color="#4C78A8"
+        )
+        ax.scatter(
+            values,
+            y,
+            color="#4C78A8"
+        )
+        reference = 50 if metric == "Win Rate" else 0
+        ax.axvline(
+            reference,
+            color="gray",
+            linestyle="--",
+            alpha=0.6
+        )
+        ax.set_yticks(y)
+        ax.set_yticklabels(group["Block Size"])
+        ax.set_ylabel("Block Size")
+        ax.invert_yaxis()
+
+        if metric == "Win Rate":
+            ax.set_xlim(0, 100)
+            ax.set_xlabel("Win Rate (%)")
+        else:
+            ax.set_xlabel(metric)
+        ax.set_title(name.replace("_", " ").title())
+
+        ax.grid(axis="x", alpha=0.2)
+
+    fig.suptitle(f"{metric} - Block Size Sensitivity")
+    fig.tight_layout()
+
+    return fig
+
+def plot_ci_width_sensitivity(summary):
+
+    fig, axes = plt.subplots(
+        2, 1,
+        figsize=(12, 8),
+        sharex=True
+    )
+
+    for ax, metric in zip(axes, ["Win Rate", "Expectancy"]):
+
+        metric_summary = summary[summary["Metric"] == metric]
+
+        for name in metric_summary["Dataset"].unique():
+
+            group = metric_summary[
+                metric_summary["Dataset"] == name
+            ].sort_values("Block Size")
+
+            x = group["Block Size"]
+            values = group["CI Width"]
+
+            if metric == "Win Rate":
+                values = values * 100
+
+            ax.plot(
+                x,
+                values,
+                marker="o",
+                label=name.replace("_", " ").title()
+            )
+
+        ax.set_xticks([1, 3, 5, 10])
+        ax.set_title(f"{metric} CI Width")
+
+        ylabel = (
+            "CI Width (Percentage Points)"
+            if metric == "Win Rate"
+            else "CI Width"
+        )
+
+        ax.set_ylabel(ylabel)
+        ax.legend()
+        ax.grid(alpha=0.2)
+
+    axes[1].set_xlabel("Block Size")
+
+    fig.suptitle("Block Size Sensitivity Analysis")
+    fig.tight_layout()
+
+    return fig

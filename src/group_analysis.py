@@ -12,7 +12,7 @@ def clean_labels(labels):
     cleaned = sorted(set(cleaned))
     return cleaned
 
-def analyze_by_group(df, columns):
+def analyze_by_group(df, columns,metric_func=calculate_metrics):
     df = df.copy()
 
     if isinstance(columns, str):
@@ -27,7 +27,7 @@ def analyze_by_group(df, columns):
 
     group_keys = columns[0] if len(columns) == 1 else columns
     for name, group in df.groupby(group_keys):
-        results[name] = calculate_metrics(group)
+        results[name] = metric_func(group)
     summary = pd.DataFrame(results).T
     summary.index.names = columns
 
