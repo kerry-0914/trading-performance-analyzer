@@ -536,3 +536,84 @@ def plot_ci_width_sensitivity(summary):
     fig.tight_layout()
 
     return fig
+
+def plot_difference_ci(summary):
+
+    fig, axes = plt.subplots(
+        2, 2,
+        figsize=(14, 8),
+        sharex="row"
+    )
+
+    for i, metric in enumerate(["Win Rate", "Expectancy"]):
+
+        for j, name in enumerate(["BTC", "XAU"]):
+
+            ax = axes[i, j]
+
+            group = summary[
+                (summary["Dataset"] == name)
+                & (summary["Metric"] == metric)
+            ]
+
+            values = group["Difference"]
+            lower = group["Difference CI Lower"]
+            upper = group["Difference CI Upper"]
+
+            if metric == "Win Rate":
+                values = values * 100
+                lower = lower * 100
+                upper = upper * 100
+
+            y = np.arange(len(group))
+
+            colors = [
+                "#4C78A8" if method.startswith("Block")
+                else "#59A14F"
+                for method in group["Method"]
+            ]
+
+            ax.hlines(
+                y=y,
+                xmin=lower,
+                xmax=upper,
+                colors=colors,
+                linewidth=2
+            )
+
+            ax.scatter(
+                values,
+                y,
+                color=colors,
+                zorder=3
+            )
+
+            ax.axvline(
+                0,
+                color="gray",
+                linestyle="--",
+                alpha=0.7
+            )
+
+            ax.set_yticks(y)
+            ax.set_yticklabels(group["Method"])
+            ax.invert_yaxis()
+
+            ax.set_title(f"{name} - {metric} Difference")
+
+            if metric == "Win Rate":
+                ax.set_xlabel("Live - Backtest (percentage points)")
+            else:
+                ax.set_xlabel("Live - Backtest (R/trade)")
+
+            ax.grid(axis="x", alpha=0.2)
+
+    fig.suptitle(
+        "Backtest-to-Live Performance Difference - 95% CI",
+        fontsize=14
+    )
+
+    fig.tight_layout()
+
+    return fig
+
