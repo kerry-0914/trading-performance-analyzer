@@ -617,3 +617,216 @@ def plot_difference_ci(summary):
 
     return fig
 
+def plot_gap_waterfall(
+    summary,
+    dataset,
+    metric,
+    value_a,
+    value_b
+):
+
+    effects = [
+        "Composition Effect",
+        "Performance Effect",
+        "Interaction Effect",
+        "Entry Effect",
+        "Exit Effect"
+    ]
+
+    labels = [
+        "Backtest",
+        "Composition",
+        "Performance",
+        "Interaction",
+        "Entry",
+        "Exit",
+        "Live"
+    ]
+
+    groups = [
+        "Setup",
+        "Trendline",
+        "Entry Type",
+        "DIRECTION"
+    ]
+
+    factor = 100 if metric == "Win Rate" else 1
+
+    start = value_a * factor
+    end = value_b * factor
+
+    fig, axes = plt.subplots(
+        2, 2,
+        figsize=(15, 10),
+        sharey=True
+    )
+
+    for ax, group in zip(axes.flatten(), groups):
+
+        row = summary[
+            (summary["Dataset"] == dataset)
+            & (summary["Metric"] == metric)
+            & (summary["Group"] == group)
+        ].iloc[0]
+
+        changes = row[effects].to_numpy(dtype=float) * factor
+
+        # Verify reconciliation
+        if not np.isclose(start + changes.sum(), end):
+            raise ValueError(f"Reconciliation failed: {group}")
+
+        # Backtest bar
+        ax.bar(
+            0, start,
+            color="#4C78A8"
+        )
+
+        current = start
+
+        # Effect bars
+        for i, change in enumerate(changes, start=1):
+
+            next_value = current + change
+
+            bottom = min(current, next_value)
+
+            color = (
+                "#59A14F" if change > 0
+                else "#D65F5F" if change < 0
+                else "gray"
+            )
+
+            ax.bar(
+                i,
+                abs(change),
+                bottom=bottom,
+                color=color
+            )
+
+            # Connector
+            ax.plot(
+                [i - 0.6, i - 0.4],
+                [current, current],
+                color="gray",
+                linestyle="--"
+            )
+
+            ax.annotate(
+                f"{change:+.3f}",
+                (i, max(current, next_value)),
+                xytext=(0, 5),
+                textcoords="offset points",
+                ha="center",
+                fontsize=9
+            )
+
+            current = next_value
+
+        # Live bar
+        ax.bar(
+            len(labels) - 1,
+            end,
+            color="#4C78A8"
+        )
+
+        ax.plot(
+            [5.4, 5.6],
+            [current, current],
+            color="gray",
+            linestyle="--"
+        )
+
+        for x, value in [
+            (0, start),
+            (len(labels) - 1, end)
+        ]:
+
+            ax.annotate(
+                f"{value:.3f}",
+                (x, max(0, value)),
+                xytext=(0, 5),
+                textcoords="offset points",
+                ha="center"
+            )
+
+        ax.set_xticks(range(len(labels)))
+        ax.set_xticklabels(labels, rotation=30, ha="right")
+
+        ax.set_title(group)
+        ax.axhline(0, color="gray", linewidth=0.8)
+
+        ax.set_ylabel(
+            "Win Rate (%)" if metric == "Win Rate"
+            else "Expectancy (R/trade)"
+        )
+
+        ax.grid(axis="y", alpha=0.2)
+        ax.set_axisbelow(True)
+        ax.margins(y=0.15)
+
+    fig.suptitle(
+        f"{dataset} - {metric} Gap Decomposition",
+        fontsize=16
+    )
+
+    fig.tight_layout()
+
+    return fig
+
+def plot_gap_contribution(
+    summary,
+    metric="Expectancy",
+    title="Performance Gap Contribution"
+):
+
+    summary = summary.sort_values("Total Effect")
+
+    values = summary["Total Effect"]
+
+    if metric == "Win Rate":
+        values = values * 100
+
+    colors = np.where(
+        values > 0,
+        "#59A14F",
+        np.where(values < 0, "#D65F5F", "gray")
+    )
+
+    fig, ax = plt.subplots(
+        figsize=(10, max(4, len(summary) * 0.5))
+    )
+
+    bars = ax.barh(
+        summary.index,
+        values,
+        color=colors
+    )
+
+    ax.bar_label(
+        bars,
+        fmt="%+.3f",
+        padding=4
+    )
+
+    ax.axvline(
+        0,
+        color="gray",
+        linestyle="--"
+    )
+
+    ax.invert_yaxis()
+    ax.set_title(title)
+
+    ax.set_xlabel(
+        "Win Rate Difference (percentage points)"
+        if metric == "Win Rate"
+        else "Expectancy Difference (R/trade)"
+    )
+
+    ax.grid(axis="x", alpha=0.2)
+    ax.set_axisbelow(True)
+    ax.margins(x=0.2)
+
+    fig.tight_layout()
+
+    return fig
